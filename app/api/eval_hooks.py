@@ -54,6 +54,8 @@ async def create_eval_actors(
         raise AppError(404, "NOT_FOUND", "Endpoint not enabled.")
 
     batch_tag = uuid.uuid4().hex[:8]
+    users: list[User] = []
+    children: list[Rider | Restaurant] = []
     out_riders: list[EvalRiderOut] = []
     out_restaurants: list[EvalSimpleActorOut] = []
     out_customers: list[EvalSimpleActorOut] = []
@@ -61,7 +63,7 @@ async def create_eval_actors(
     for i in range(body.riders):
         user_id = uuid.uuid4()
         rider_id = uuid.uuid4()
-        db.add(
+        users.append(
             User(
                 id=user_id,
                 role=UserRole.RIDER,
@@ -69,8 +71,8 @@ async def create_eval_actors(
                 password_hash=UNUSABLE_PASSWORD_MARKER,
             )
         )
-        
-        db.add(
+        # Keep is_online=False until the rider calls POST /api/riders/:id/location!
+        children.append(
             Rider(
                 id=rider_id,
                 user_id=user_id,
@@ -95,7 +97,7 @@ async def create_eval_actors(
         rest_id = uuid.uuid4()
         jitter_lat = random.uniform(-0.0025, 0.0025)
         jitter_lng = random.uniform(-0.0025, 0.0025)
-        db.add(
+        users.append(
             User(
                 id=user_id,
                 role=UserRole.RESTAURANT,
@@ -103,7 +105,7 @@ async def create_eval_actors(
                 password_hash=UNUSABLE_PASSWORD_MARKER,
             )
         )
-        db.add(
+        children.append(
             Restaurant(
                 id=rest_id,
                 owner_id=user_id,
@@ -125,7 +127,7 @@ async def create_eval_actors(
 
     for i in range(body.customers):
         user_id = uuid.uuid4()
-        db.add(
+        users.append(
             User(
                 id=user_id,
                 role=UserRole.CUSTOMER,
@@ -143,6 +145,14 @@ async def create_eval_actors(
                 ),
             )
         )
+
+    # Flush parents first so Postgres sees every user.id before inserting riders/restaurants
+    if users:
+        db.add_all(users)
+        await db.flush()
+
+    if children:
+        db.add_all(children)
 
     await db.commit()
     return EvalActorsResponse(
