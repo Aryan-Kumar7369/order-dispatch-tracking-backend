@@ -24,6 +24,7 @@ class Settings(BaseSettings):
 
     enable_eval_hooks: bool = False
     payment_webhook_secret: str = "dev_only_secret"
+    webhook_tolerance_seconds: int = 300
 
     offer_ttl_seconds: int = 30
     rider_offline_seconds: int = 60
