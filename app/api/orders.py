@@ -32,6 +32,12 @@ from app.services.order_service import (
     serialize_order,
 )
 
+import logging
+from app.core.redis_client import get_redis, rider_active_orders_key
+from app.services.dispatch_publisher import enqueue_dispatch
+
+logger = logging.getLogger("tomato.orders")
+
 router = APIRouter(prefix="/api/orders", tags=["Orders"])
 
 
@@ -180,7 +186,24 @@ async def update_order_status(
         user=user,
     )
     if became_ready:
-        pass
+        
+        try:
+            await enqueue_dispatch(order.id, attempt=0)
+        except Exception:
+            logger.exception("Failed to enqueue dispatch for READY order %s", order.id)
+            raise AppError(
+                503,
+                "DISPATCH_QUEUE_UNAVAILABLE",
+                "Order is READY, but dispatch queue could not be reached. Please retry.",
+            )
+
+    if order.status in (OrderStatus.DELIVERED, OrderStatus.CANCELLED) and order.rider_id:
+        try:
+            await get_redis().srem(
+                rider_active_orders_key(str(order.rider_id)), str(order.id)
+            )
+        except Exception:
+            logger.warning("Redis active_orders cleanup failed for %s", order.id)
 
     
     return serialize_order(order)
