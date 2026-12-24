@@ -18,6 +18,17 @@ class Settings(BaseSettings):
 
     redis_url: str = "redis://localhost:6379/0"
 
+    dispatch_mode: str = "qstash"  
+    dispatch_radius_km: float = 10.0
+    dispatch_max_retries: int = 6
+    location_db_sync_seconds: int = 15
+
+    public_base_url: str = ""
+    qstash_url: str = "https://qstash.upstash.io"
+    qstash_token: str = ""
+    qstash_current_signing_key: str = ""
+    qstash_next_signing_key: str = ""
+
     jwt_secret: str
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 1440
