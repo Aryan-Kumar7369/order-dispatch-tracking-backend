@@ -22,6 +22,8 @@ from app.models.entities import (
     ProcessedWebhookEvent,
 )
 from app.schemas.orders import PaymentWebhookEvent, quantize_money
+from app.core.redis_client import get_redis
+from app.services.tracking_service import publish_status_change
 
 router = APIRouter(prefix="/api/payments", tags=["Payments"])
 
@@ -183,6 +185,8 @@ async def payment_webhook(
                 )
         else:
             await db.commit()
+            if event.type == "payment.succeeded" and order.status == OrderStatus.ACCEPTED:
+                await publish_status_change(db, get_redis(), order, event_name="status")
             return {"received": True, "ignored": True, "event_id": event.id, "type": event.type}
 
         await db.commit()

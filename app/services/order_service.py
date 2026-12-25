@@ -88,7 +88,7 @@ def compute_items_and_total(items: list[OrderItem]) -> tuple[list[dict[str, Any]
     return serialized_items, quantize_money(total)
 
 
-def serialize_order(order: Order) -> OrderOut:
+def serialize_order(order: Order, eta_seconds: int | None = None) -> OrderOut:
     return OrderOut(
         id=str(order.id),
         customer_id=str(order.customer_id),
@@ -108,6 +108,8 @@ def serialize_order(order: Order) -> OrderOut:
         picked_up_at=order.picked_up_at,
         delivered_at=order.delivered_at,
         cancelled_at=order.cancelled_at,
+        delay_reason=order.delay_reason,
+        eta_seconds=eta_seconds,
     )
 
 

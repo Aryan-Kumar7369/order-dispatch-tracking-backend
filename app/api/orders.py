@@ -35,6 +35,7 @@ from app.services.order_service import (
 import logging
 from app.core.redis_client import get_redis, rider_active_orders_key
 from app.services.dispatch_publisher import enqueue_dispatch
+from app.services.tracking_service import compute_eta_for_order, publish_status_change
 
 logger = logging.getLogger("tomato.orders")
 
@@ -169,7 +170,8 @@ async def get_order(
         raise AppError(404, "ORDER_NOT_FOUND", "Order not found.")
 
     assert_can_access_order(order, user)
-    return serialize_order(order)
+    eta_seconds = await compute_eta_for_order(db, get_redis(), order)
+    return serialize_order(order, eta_seconds=eta_seconds)
 
 
 @router.post("/{order_id}/status", response_model=OrderOut)
@@ -206,4 +208,7 @@ async def update_order_status(
             logger.warning("Redis active_orders cleanup failed for %s", order.id)
 
     
-    return serialize_order(order)
+    redis = get_redis()
+    await publish_status_change(db, redis, order, event_name="status")
+    eta_seconds = await compute_eta_for_order(db, redis, order)
+    return serialize_order(order, eta_seconds=eta_seconds)

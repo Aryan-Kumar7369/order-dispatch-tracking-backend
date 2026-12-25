@@ -68,6 +68,9 @@ class OrderOut(BaseModel):
     delivered_at: datetime | None = None
     cancelled_at: datetime | None = None
 
+    delay_reason: str | None = None
+    eta_seconds: int | None = None
+
 
 class PaymentWebhookData(BaseModel):
     order_id: uuid.UUID

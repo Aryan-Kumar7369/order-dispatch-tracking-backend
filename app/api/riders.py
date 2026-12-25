@@ -29,6 +29,13 @@ from app.schemas.riders import (
 from app.services.dispatch_service import accept_offer
 from app.services.order_service import serialize_order
 
+from app.core.database import AsyncSessionLocal
+from app.services.tracking_service import (
+    compute_eta_for_order,
+    publish_rider_location_updates,
+    publish_status_change,
+)
+
 router = APIRouter(prefix="/api/riders", tags=["Riders"])
 
 
@@ -98,6 +105,10 @@ async def update_rider_location(
         await db.commit()
         synced_to_db = True
 
+    await publish_rider_location_updates(
+        AsyncSessionLocal, redis, rid, body.lat, body.lng, now_ms
+    )
+    
     return LocationPingResponse(
         rider_id=rid,
         lat=body.lat,
@@ -149,4 +160,7 @@ async def accept_rider_offer(
         offer_id=offer_id,
         user=user,
     )
-    return serialize_order(order)
+
+    await publish_status_change(db, redis, order, event_name="rider_assigned")
+    eta_seconds = await compute_eta_for_order(db, redis, order)
+    return serialize_order(order, eta_seconds=eta_seconds)

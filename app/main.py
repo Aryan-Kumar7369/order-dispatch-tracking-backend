@@ -5,7 +5,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import auth, eval_hooks, internal_dispatch, orders, payments, riders
+from app.api import auth, eval_hooks, internal_dispatch, orders, payments, riders, tracking
 from app.core.redis_client import close_redis
 from app.core.config import get_settings
 from app.core.database import Base, engine
@@ -60,6 +60,7 @@ app.include_router(orders.router)
 app.include_router(payments.router)
 app.include_router(riders.router)
 app.include_router(internal_dispatch.router)
+app.include_router(tracking.router)
 
 
 @app.get("/health", tags=["System"])
