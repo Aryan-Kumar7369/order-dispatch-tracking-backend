@@ -108,7 +108,6 @@ def serialize_order(order: Order, eta_seconds: int | None = None) -> OrderOut:
         picked_up_at=order.picked_up_at,
         delivered_at=order.delivered_at,
         cancelled_at=order.cancelled_at,
-        delay_reason=order.delay_reason,
         eta_seconds=eta_seconds,
     )
 
