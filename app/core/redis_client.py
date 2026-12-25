@@ -55,3 +55,17 @@ async def close_redis() -> None:
     if _redis_client is not None:
         await _redis_client.aclose()
         _redis_client = None
+
+
+def order_track_meta_key(order_id: str) -> str:
+    return f"order:track_meta:{order_id}"
+
+
+def create_pubsub_redis() -> aioredis.Redis:
+    settings = get_settings()
+    return aioredis.from_url(
+        settings.redis_url,
+        decode_responses=True,
+        socket_connect_timeout=5,
+        socket_timeout=25,
+    )

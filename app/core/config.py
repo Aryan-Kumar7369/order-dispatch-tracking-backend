@@ -40,6 +40,15 @@ class Settings(BaseSettings):
     offer_ttl_seconds: int = 30
     rider_offline_seconds: int = 60
 
+    eta_road_factor: float = 1.3
+    eta_avg_speed_kmh: float = 22.0
+    eta_pickup_buffer_seconds: int = 120
+    eta_dispatch_wait_seconds: int = 180
+    eta_default_prep_seconds: int = 900
+    sse_keepalive_seconds: int = 15
+    sse_max_seconds: int = 240 
+    tracking_meta_ttl_seconds: int = 7200
+
 
 @lru_cache
 def get_settings() -> Settings:
