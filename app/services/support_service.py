@@ -164,7 +164,7 @@ async def _run_llm_tool_loop(
     question: str,
 ) -> SupportAskResponse | None:
     """
-    Bounded OpenAI-compatible tool-calling loop (max 3 rounds).
+    Bounded OpenAI-compatible tool-calling loop (max 5 rounds).
     Returns None on provider failure so caller falls back cleanly to deterministic mode.
     """
     settings = get_settings()
@@ -186,32 +186,69 @@ async def _run_llm_tool_loop(
 
     trace: list[ToolCallTrace] = []
     tool_outputs: dict[str, dict[str, Any]] = {}
+    max_turns = 5
 
     try:
         async with httpx.AsyncClient(timeout=settings.llm_timeout_seconds) as client:
             final_text: str | None = None
-            for _turn in range(3):
-                resp = await client.post(
-                    endpoint,
-                    headers=headers,
-                    json={
-                        "model": settings.llm_model,
-                        "messages": messages,
-                        "tools": TOOL_DEFINITIONS,
-                        "tool_choice": "auto",
-                        "temperature": 0.0,
-                    },
-                )
-                resp.raise_for_status()
-                msg = resp.json()["choices"][0]["message"]
+            for turn in range(max_turns):
+                is_last_turn = turn == max_turns - 1
+                payload: dict[str, Any] = {
+                    "model": settings.llm_model,
+                    "messages": messages,
+                    "tools": TOOL_DEFINITIONS,
+                    "tool_choice": "none" if is_last_turn and trace else "auto",
+                    "temperature": 0.0,
+                }
+                if is_last_turn and trace:
+                    messages.append({
+                        "role": "user",
+                        "content": "Summarize your final answer concisely using only the tool results above. Do not call any more tools.",
+                    })
+
+                resp = await client.post(endpoint, headers=headers, json=payload)
+                if resp.status_code >= 400:
+                    logger.warning(
+                        "LLM API returned HTTP %s on turn %s: %s",
+                        resp.status_code,
+                        turn + 1,
+                        resp.text[:500],
+                    )
+                    return None
+
+                data = resp.json()
+                msg = data["choices"][0]["message"]
                 tool_calls = msg.get("tool_calls") or []
 
                 if not tool_calls:
                     final_text = (msg.get("content") or "").strip()
+                    if not final_text:
+                        logger.warning(
+                            "LLM returned empty content on turn %s (finish_reason=%s)",
+                            turn + 1,
+                            data["choices"][0].get("finish_reason"),
+                        )
                     break
 
-                messages.append(msg)
-                for tc in tool_calls:
+                # Rebuild a clean OpenAI-compatible assistant message (drops Groq 'reasoning' / extra keys)
+                clean_tool_calls = [
+                    {
+                        "id": tc["id"],
+                        "type": "function",
+                        "function": {
+                            "name": tc["function"]["name"],
+                            "arguments": tc["function"]["arguments"],
+                        },
+                    }
+                    for tc in tool_calls
+                ]
+                messages.append({
+                    "role": "assistant",
+                    "content": msg.get("content") or "",
+                    "tool_calls": clean_tool_calls,
+                })
+
+                for tc in clean_tool_calls:
                     fn_name = tc["function"]["name"]
                     raw_args = json.loads(tc["function"].get("arguments") or "{}")
                     # Always enforce ownership inside the handler using JWT user (never trust LLM args!)
@@ -226,6 +263,7 @@ async def _run_llm_tool_loop(
                     messages.append({
                         "role": "tool",
                         "tool_call_id": tc["id"],
+                        "name": fn_name,
                         "content": json.dumps(result),
                     })
     except AppError:
@@ -235,8 +273,12 @@ async def _run_llm_tool_loop(
         logger.warning("LLM tool loop failed; falling back to deterministic mode", exc_info=True)
         return None
 
-    # Enforce strict grounding: never return an LLM response if it skipped calling tools
     if not final_text or not trace:
+        logger.warning(
+            "LLM loop exited without usable grounded output (has_text=%s, tool_calls=%s)",
+            bool(final_text),
+            len(trace),
+        )
         return None
 
     # Guarantee authoritative snapshot & delay classification accompany every response
@@ -258,7 +300,11 @@ async def _run_llm_tool_loop(
         delay_reason=DelayReason(delay["delay_reason"]),
         is_delayed=bool(delay["is_delayed"]),
         tool_calls=trace,
-        evidence={"snapshot": snapshot, "delay": delay, "rider": tool_outputs.get("get_rider_live_status")},
+        evidence={
+            "snapshot": snapshot,
+            "delay": delay,
+            "rider": tool_outputs.get("get_rider_live_status"),
+        },
         mode="llm_tool_calling",
         grounded=True,
     )
