@@ -67,6 +67,18 @@ TRANSITION_ROLES: dict[tuple[OrderStatus, OrderStatus], set[str]] = {
     },
 }
 
+TARGET_STATUS_ALLOWED_ROLES: dict[OrderStatus, set[str]] = {
+    OrderStatus.ACCEPTED: {UserRole.RESTAURANT.value, UserRole.ADMIN.value},
+    OrderStatus.READY: {UserRole.RESTAURANT.value, UserRole.ADMIN.value},
+    OrderStatus.PICKED_UP: {UserRole.RIDER.value, UserRole.ADMIN.value},
+    OrderStatus.DELIVERED: {UserRole.RIDER.value, UserRole.ADMIN.value},
+    OrderStatus.CANCELLED: {
+        UserRole.CUSTOMER.value,
+        UserRole.RESTAURANT.value,
+        UserRole.ADMIN.value,
+    },
+}
+
 
 def compute_items_and_total(items: list[OrderItem]) -> tuple[list[dict[str, Any]], Decimal]:
     
@@ -166,6 +178,14 @@ async def apply_status_transition(
             409,
             "INVALID_STATE_TRANSITION",
             f"Cannot transition order from '{order.status.value}' to '{target_status.value}'.",
+        )
+
+    allowed_roles = TARGET_STATUS_ALLOWED_ROLES.get(target_status, {UserRole.ADMIN.value})
+    if user.role not in allowed_roles:
+        raise AppError(
+            403,
+            "FORBIDDEN",
+            f"Role '{user.role}' is not allowed to set order status to '{target_status.value}'.",
         )
 
     allowed_roles = TRANSITION_ROLES[(order.status, target_status)]
