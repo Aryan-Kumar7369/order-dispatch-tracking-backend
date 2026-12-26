@@ -49,6 +49,19 @@ class Settings(BaseSettings):
     sse_max_seconds: int = 240 
     tracking_meta_ttl_seconds: int = 7200
 
+    delay_payment_pending_seconds: int = 300
+    delay_prep_seconds: int = 1200           
+    delay_dispatch_wait_seconds: int = 120  
+    delay_offer_timeout_count: int = 2
+    delay_pickup_stall_seconds: int = 600    
+    delay_transit_multiplier: float = 1.5        
+    delay_transit_min_seconds: int = 600         
+
+    llm_api_base_url: str = "https://api.openai.com/v1"
+    llm_api_key: str = ""
+    llm_model: str = ""
+    llm_timeout_seconds: float = 12.0
+
 
 @lru_cache
 def get_settings() -> Settings:
