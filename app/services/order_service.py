@@ -173,13 +173,6 @@ async def apply_status_transition(
     ):
         return order, False
 
-    if target_status not in ALLOWED_TRANSITIONS[order.status]:
-        raise AppError(
-            409,
-            "INVALID_STATE_TRANSITION",
-            f"Cannot transition order from '{order.status.value}' to '{target_status.value}'.",
-        )
-
     allowed_roles = TARGET_STATUS_ALLOWED_ROLES.get(target_status, {UserRole.ADMIN.value})
     if user.role not in allowed_roles:
         raise AppError(
@@ -187,6 +180,15 @@ async def apply_status_transition(
             "FORBIDDEN",
             f"Role '{user.role}' is not allowed to set order status to '{target_status.value}'.",
         )
+
+    
+    if target_status not in ALLOWED_TRANSITIONS[order.status]:
+        raise AppError(
+            409,
+            "INVALID_STATE_TRANSITION",
+            f"Cannot transition order from '{order.status.value}' to '{target_status.value}'.",
+        )
+
 
     allowed_roles = TRANSITION_ROLES[(order.status, target_status)]
     if user.role not in allowed_roles:
