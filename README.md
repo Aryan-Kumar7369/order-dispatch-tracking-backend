@@ -152,7 +152,7 @@ uvicorn app.main:app --reload --port 8000
 pytest -v
 
 # 5. Run live end-to-end submission verification
-python scripts/verify_submission.py [https://order-dispatch-tracking-backend.vercel.app](https://order-dispatch-tracking-backend.vercel.app)
+python scripts/test_submission.py [https://order-dispatch-tracking-backend.vercel.app](https://order-dispatch-tracking-backend.vercel.app)
 
 # 6. Run the 200-order / 100-moving-rider load simulator locally (G2)
 #    (Requires DISPATCH_MODE=redis and a running worker.py process)
